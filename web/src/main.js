@@ -15,12 +15,19 @@ import { DEMO_FAUCET_SECRET } from './demo-faucet.js';
 
 // El faucet público de devnet por RPC está cerrado: las billeteras de demo se cargan desde esta.
 const demoFaucet = Keypair.fromSecretKey(Uint8Array.from(DEMO_FAUCET_SECRET));
+import { createSim } from './sim.js';
 
 // ───────────── estado ─────────────
 const params = new URLSearchParams(location.search);
-const PROGRAM_ID = new PublicKey(params.get('program') || localStorage.getItem('boleta.program') || DEFAULT_PROGRAM_ID);
+const RAW_PROGRAM_ID = new PublicKey(params.get('program') || localStorage.getItem('boleta.program') || DEFAULT_PROGRAM_ID);
+const NOT_DEPLOYED = RAW_PROGRAM_ID.equals(SystemProgram.programId);
+// En simulación sin despliegue, una dirección propia: la por defecto coincide con el System Program.
+const PROGRAM_ID = NOT_DEPLOYED ? new PublicKey(new Uint8Array(32).fill(7)) : RAW_PROGRAM_ID;
 if (params.get('program')) localStorage.setItem('boleta.program', params.get('program'));
-const conn = new Connection(RPC_URL, 'confirmed');
+// Sin programa desplegado (o con ?sim), la app corre la misma lógica del programa dentro del navegador.
+const SIM = params.has('sim') || NOT_DEPLOYED;
+const sim = SIM ? createSim(PROGRAM_ID) : null;
+const conn = SIM ? sim : new Connection(RPC_URL, 'confirmed');
 const ROLES = ['acopio', 'productor', 'banco'];
 const wallets = {};
 for (const role of ROLES) {
@@ -41,11 +48,12 @@ const bs = (kgNet) => `Bs ${fmt((Number(kgNet) / 1000) * PRICE_BS_PER_TON, 0)}`;
 const pct = (ppm) => `${fmt(Number(ppm) / 10_000, 2)} %`;
 const short = (pk) => { const s = pk.toBase58(); return `${s.slice(0, 4)}…${s.slice(-4)}`; };
 const date = (ts) => (ts ? new Date(Number(ts) * 1000).toLocaleString('es-BO', { dateStyle: 'short', timeStyle: 'short' }) : '—');
-const explorer = (kind, id) => `https://explorer.solana.com/${kind}/${id}?cluster=${CLUSTER}`;
+const explorer = (kind, id) => (SIM ? '#' : `https://explorer.solana.com/${kind}/${id}?cluster=${CLUSTER}`);
+const explorerLink = (kind, id, text) => (SIM ? '' : `<a class="note" href="${explorer(kind, id)}" target="_blank" rel="noopener">${text}</a>`);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const roleOf = (pk) => ROLES.find((r) => wallets[r].publicKey.equals(pk));
 const who = (pk) => (roleOf(pk) ? `${ROLE_LABEL[roleOf(pk)]} (demo) · ${short(pk)}` : short(pk));
-const programReady = () => !PROGRAM_ID.equals(SystemProgram.programId);
+const programReady = () => SIM || !NOT_DEPLOYED;
 
 function toast(html, err = false, ms = 6000) {
   const t = $('#toast');
@@ -67,6 +75,7 @@ function anchorMessage(e) {
 }
 
 async function send(signer, ...ixs) {
+  if (SIM) return sim.send(signer, ...ixs);
   const tx = new Transaction().add(...ixs);
   tx.feePayer = signer.publicKey;
   const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash();
@@ -81,7 +90,9 @@ async function act(button, label, fn) {
   if (button) button.disabled = true;
   try {
     const sig = await fn();
-    toast(`✅ ${label} · <a href="${explorer('tx', sig)}" target="_blank" rel="noopener">ver en Solana Explorer</a>`);
+    toast(SIM
+      ? `✅ ${label} · <span style="opacity:.75">simulación</span>`
+      : `✅ ${label} · <a href="${explorer('tx', sig)}" target="_blank" rel="noopener">ver en Solana Explorer</a>`);
     await render();
   } catch (e) {
     console.error(e);
@@ -133,10 +144,10 @@ async function walletBar(role, extra = '') {
   try { bal = fmt((await conn.getBalance(kp.publicKey)) / LAMPORTS_PER_SOL, 3); } catch { bal = '?'; }
   return `
     <div class="wallet">
-      <div>👛 <b>${ROLE_LABEL[role]}</b> (billetera de demo en este navegador) · <a class="mono" href="${explorer('address', kp.publicKey.toBase58())}" target="_blank" rel="noopener">${short(kp.publicKey)}</a> · <b>${bal}</b> SOL devnet</div>
+      <div>👛 <b>${ROLE_LABEL[role]}</b> (billetera de demo en este navegador) · <span class="mono">${short(kp.publicKey)}</span> · <b>${bal}</b> SOL ${SIM ? 'simulados' : 'devnet'}</div>
       <div class="actions">
         <button class="secondary" data-fund="${role}">Recibir 0,05 SOL de prueba</button>
-        <a class="note" href="https://faucet.solana.com" target="_blank" rel="noopener">¿se acabó? faucet.solana.com</a>
+        ${SIM ? '' : '<a class="note" href="https://faucet.solana.com" target="_blank" rel="noopener">¿se acabó? faucet.solana.com</a>'}
         ${extra}
       </div>
     </div>`;
@@ -180,7 +191,7 @@ function receiptCard(r, actionsHtml = '') {
         </dl>
         <div class="actions">
           ${actionsHtml}
-          <a class="note" href="${explorer('address', r.address.toBase58())}" target="_blank" rel="noopener">Ver en Solana Explorer ↗</a>
+          ${explorerLink('address', r.address.toBase58(), 'Ver en Solana Explorer ↗')}
           <a class="note" href="${verifyUrl(r.address)}" target="_blank" rel="noopener">Enlace de verificación ↗</a>
         </div>
       </div>
@@ -233,7 +244,7 @@ async function renderAcopio(el) {
           <div><label>Sin descuento hasta (%)</label><input id="s-ht" type="number" step="0.1" value="${INSA_SOY.humidityToleranceBp / 100}" /></div>
           <div><label>Impurezas toleradas (%)</label><input id="s-it" type="number" step="0.1" value="1" /></div>
         </div>
-        <button class="primary" id="s-create">Registrar acopio en Solana</button>
+        <button class="primary" id="s-create">Registrar acopio${SIM ? " (simulación)" : " en Solana"}</button>
       </div>`;
     el.innerHTML = html;
     $('#s-create', el).onclick = (ev) => act(ev.target, 'Acopio registrado', async () => {
@@ -271,7 +282,7 @@ async function renderAcopio(el) {
           <div><label>Impurezas (%)</label><input id="r-imp" type="number" step="0.1" min="0" max="50" value="1.5" /></div>
         </div>
         <div class="preview" id="r-preview"></div>
-        <button class="primary" id="r-issue">Emitir boleta en Solana</button>
+        <button class="primary" id="r-issue">Emitir boleta${SIM ? " (simulación)" : " en Solana"}</button>
       </div>
     </div>
     <div class="card" style="margin-top:14px">
@@ -295,7 +306,7 @@ async function renderAcopio(el) {
       <div class="line"><span>Neto a acreditar</span><span class="big">${kg(net)}</span></div>
       <div class="line"><span>Valor de referencia (Bs ${fmt(PRICE_BS_PER_TON)}/t)</span><b>≈ ${bs(net)}</b></div>
       ${over ? '<div class="bad">⚠️ Pasa la capacidad: el programa va a rechazar esta boleta.</div>' : ''}
-      <div class="note">Lo calcula el programa en la cadena con la misma fórmula: el operador no puede inventar el descuento.</div>`;
+      <div class="note">Lo calcula el programa con la misma fórmula: el operador no puede inventar el descuento.</div>`;
   };
   ['#r-gross', '#r-hum', '#r-imp'].forEach((s) => $(s, el).addEventListener('input', preview));
   preview();
@@ -407,7 +418,7 @@ async function renderVerificar(el) {
       const s = await fetchSiloAt(r.silo);
       const used = s ? Number((s.outstandingKg * 10000n) / s.capacityKg) / 100 : 0;
       out.innerHTML = `
-        <p class="good">✅ Boleta auténtica, emitida por el programa Boleta en Solana.</p>
+        <p class="good">✅ ${SIM ? "Boleta válida según la lógica del programa (modo simulación)." : "Boleta auténtica, emitida por el programa Boleta en Solana."}</p>
         ${receiptCard(r)}
         ${s ? `<div class="solvency ${used >= 90 ? 'warn' : 'ok'}">El acopio <b>${esc(s.name)}</b> debe hoy <b>${tons(s.outstandingKg)}</b> de grano a sus productores, con <b>${tons(s.capacityKg)}</b> de capacidad (${fmt(used, 1)} %). Pagó y le confirmaron <b>${tons(s.totalSettledKg)}</b>.</div>` : ''}`;
       await drawQrs(out);
@@ -464,9 +475,22 @@ document.querySelectorAll('#tabs button').forEach((b) => {
   b.onclick = () => { currentTab = b.dataset.tab; $(`#tab-${currentTab}`).innerHTML = ''; render(); };
 });
 
-$('#program-line').innerHTML = programReady()
-  ? `Programa: <a class="mono" href="${explorer('address', PROGRAM_ID.toBase58())}" target="_blank" rel="noopener">${short(PROGRAM_ID)}</a>`
-  : 'Programa sin desplegar';
+if (SIM) {
+  sim.airdrop(demoFaucet.publicKey, 10 * LAMPORTS_PER_SOL);
+  $('#net').textContent = 'Modo simulación';
+  $('#net').style.background = '#fef3c7';
+  $('#net').style.color = '#92400e';
+  const banner = document.createElement('div');
+  banner.className = 'hero';
+  banner.style.borderLeftColor = '#b45309';
+  banner.innerHTML = `<p>🧪 <b>Modo simulación.</b> Esta página ejecuta en tu navegador la misma lógica del programa Anchor (<span class="mono">program/src/lib.rs</span>), con cuentas en el mismo formato de bytes. Todavía no está desplegado en Solana devnet. <button class="ghost" id="sim-reset">Reiniciar simulación</button></p>`;
+  $('#hero').after(banner);
+  $('#sim-reset').onclick = () => { sim.reset(); sim.airdrop(demoFaucet.publicKey, 10 * LAMPORTS_PER_SOL); render(); };
+}
+
+$('#program-line').innerHTML = SIM
+  ? 'Programa: modo simulación (sin desplegar)'
+  : `Programa: <a class="mono" href="${explorer('address', PROGRAM_ID.toBase58())}" target="_blank" rel="noopener">${short(PROGRAM_ID)}</a>`;
 
 await loadDiscriminators();
 render();

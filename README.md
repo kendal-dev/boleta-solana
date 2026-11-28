@@ -16,9 +16,9 @@ Anyone can verify a receipt by scanning its QR: no account, no permission from t
 
 ## Demo
 
-- Live app: `<LIVE_LINK>`
+- Live app: https://kendal-dev.github.io/boleta-solana/ (runs in **simulation mode** until the program is deployed: the same program logic, executed in the browser on byte-identical accounts)
 - Demo video (< 3 min): `<VIDEO_LINK>`
-- Program (devnet): `<PROGRAM_ID>`: [Solana Explorer](https://explorer.solana.com/address/<PROGRAM_ID>?cluster=devnet)
+- Program: compiles in Solana Playground (Anchor). ⚠️ Not yet deployed to devnet: we could not get devnet SOL during the hackathon (the public RPC faucet is closed). Open the app with `?program=<address>` once deployed.
 
 The app ships with three demo wallets that live in your browser (silo, farmer, bank), so a judge can run the full flow in two minutes with no wallet extension:
 

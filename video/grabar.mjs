@@ -65,16 +65,17 @@ async function slowType(selector, value) {
 await page.goto(APP, { waitUntil: 'networkidle' });
 await caption('Oct. 2026, Santa Cruz: más de 100 productores entregaron más de 6.000 t de soya a un acopio y nunca cobraron.', 5000);
 await caption('Más de Bs 50 millones. Su única prueba: un papel del propio acopio. Esto es Boleta.', 4500);
+const SIM = APP.includes('sim') || (await page.textContent('#net')).includes('simulación');
+if (SIM) await caption('Esta demo corre en modo simulación: la misma lógica del programa Anchor, ejecutada en el navegador.', 4500);
 
 // ── preparar el acopio (si hace falta)
 await tab('acopio');
-const balance = await page.textContent('.wallet');
-if (/· <b>0<\/b>|· 0 SOL|\b0 SOL/.test(balance) || balance.includes(' 0 SOL')) {
+{ // siempre: 0,05 SOL alcanzan para toda la demo
   await clickAndConfirm('[data-fund="acopio"]');
   await tab('acopio');
 }
 if (await page.$('#s-create')) {
-  await caption('El acopio publica sus términos en Solana una sola vez: capacidad y la tabla de humedad del INSA.', 3500);
+  await caption('El acopio publica sus términos una sola vez: capacidad y la tabla de humedad del INSA.', 3500);
   await clickAndConfirm('#s-create');
   await tab('acopio');
 }
@@ -88,15 +89,15 @@ await slowType('#r-hum', '13.5');
 await slowType('#r-imp', '1');
 await wait(1500);
 await slowType('#r-hum', '13.6');
-await caption('207 kg menos. Hoy ese número lo anota el acopio a mano. Acá lo calcula el programa, en la cadena.', 5000);
-await caption('Emitimos la boleta en Solana.', 1500);
+await caption('207 kg menos. Hoy ese número lo anota el acopio a mano. Acá lo calcula el programa con la tabla pública.', 5000);
+await caption(SIM ? 'Emitimos la boleta.' : 'Emitimos la boleta en Solana.', 1500);
 await clickAndConfirm('#r-issue');
 await tab('acopio');
 
 // ── el productor
 await tab('productor');
 const prodWallet = await page.textContent('.wallet');
-if (prodWallet.includes(' 0 SOL')) { await clickAndConfirm('[data-fund="productor"]'); await tab('productor'); }
+if (true) { await clickAndConfirm('[data-fund="productor"]'); await tab('productor'); }
 await caption('El productor tiene su boleta con QR. Si necesita plata y no quiere vender barato, la endosa a un banco como garantía.', 4500);
 await clickAndConfirm('[data-transfer]');
 await tab('productor');
@@ -108,7 +109,7 @@ await caption('El acopio declara que pagó…', 1500);
 await clickAndConfirm('[data-markpaid]');
 await tab('banco');
 const bankWallet = await page.textContent('.wallet');
-if (bankWallet.includes(' 0 SOL')) { await clickAndConfirm('[data-fund="banco"]'); await tab('banco'); }
+if (true) { await clickAndConfirm('[data-fund="banco"]'); await tab('banco'); }
 await caption('…pero la deuda no se borra hasta que el tenedor confirma. Si no le pagaron, la rechaza.', 3000);
 await clickAndConfirm('[data-reject]');
 await tab('banco');
@@ -130,7 +131,7 @@ await page.mouse.wheel(0, 500);
 await caption('El programa no deja que un acopio deba más grano del que le cabe.', 3500);
 
 // ── cierre
-await caption('Programa propio en Anchor, desplegado en Solana devnet. Siguiente paso: un acopio mediano de Santa Cruz y una cooperativa que preste contra boletas.', 6000);
+await caption(SIM ? 'Programa propio en Anchor: compila en Solana Playground; el despliegue en devnet es el paso siguiente. Después: un acopio mediano de Santa Cruz y una cooperativa que preste contra boletas.' : 'Programa propio en Anchor, desplegado en Solana devnet. Siguiente paso: un acopio mediano de Santa Cruz y una cooperativa que preste contra boletas.', 6000);
 await caption('Boleta · Dev3pack Global Hackathon 2026 · Santa Cruz, Bolivia', 3500);
 
 await ctx.close();
