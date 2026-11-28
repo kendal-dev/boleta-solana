@@ -13,7 +13,7 @@ rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 
 const W = 1280, H = 720;
-const browser = await chromium.launch();
+const browser = await chromium.launch({ channel: 'msedge' }); // usa el Edge de Windows, sin descargar Chromium
 const ctx = await browser.newContext({ viewport: { width: W, height: H }, recordVideo: { dir: OUT, size: { width: W, height: H } }, locale: 'es-BO' });
 const page = await ctx.newPage();
 page.on('dialog', (d) => d.accept(d.defaultValue()));
