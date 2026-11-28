@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Boleta · comprobantes de acopio en Solana</title>
+  <meta name="description" content="Boletas de acopio de grano que el acopio no puede borrar ni dar por pagadas solo. Santa Cruz, Bolivia, sobre Solana." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23166534'/><text x='16' y='23' font-size='18' text-anchor='middle' fill='white' font-family='Arial' font-weight='700'>B</text></svg>" />
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo">B</span>
+      <div>
+        <h1>Boleta</h1>
+        <p class="tag">Boletas de acopio que nadie puede borrar</p>
+      </div>
+    </div>
+    <span class="net" id="net">Solana devnet</span>
+  </header>
+
+  <section class="hero" id="hero">
+    <p><strong>Oct. 2026, Santa Cruz:</strong> más de 100 productores entregaron más de 6.000 t de soya a un acopio y no cobraron (más de Bs 50 millones). Su única prueba era un papel del propio acopio.</p>
+    <p>Con Boleta, cada camión que descarga deja una <strong>boleta en Solana</strong>: el descuento por humedad lo calcula el programa con la tabla pública del INSA, la deuda del acopio queda a la vista y <strong>el pago solo se cierra cuando el productor confirma</strong>.</p>
+  </section>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="acopio" class="active">🏭 Acopio</button>
+    <button data-tab="productor">🧑‍🌾 Productor</button>
+    <button data-tab="banco">🏦 Banco</button>
+    <button data-tab="verificar">🔎 Verificar</button>
+  </nav>
+
+  <main>
+    <section id="tab-acopio" class="tab"></section>
+    <section id="tab-productor" class="tab hidden"></section>
+    <section id="tab-banco" class="tab hidden"></section>
+    <section id="tab-verificar" class="tab hidden"></section>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <footer>
+    <span id="program-line"></span>
+    <span>Dev3pack Global Hackathon 2026 · Santa Cruz, Bolivia</span>
+  </footer>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
